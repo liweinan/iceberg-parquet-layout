@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  layout-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Write, rewrite, and compare
+        run: DATA_SIZE_MB=256 ./scripts/run_demo.sh
+
+      - name: Verify the comparison
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          result = json.loads(Path("out/compare_result.json").read_text())
+          if result.get("passed") is not True:
+              raise SystemExit("compare_result.json is not marked passed")
+          monolith = result["monolith"]["bytes_read"]
+          split = result["split"]["bytes_read"]
+          if split * 2 >= monolith:
+              raise SystemExit(f"split bytes {split} are not under half of monolith bytes {monolith}")
+          if result["split"]["files_read"] >= result["split"]["file_count"]:
+              raise SystemExit("split scan opened every file")
+          print(
+              f"ok monolith_bytes={monolith} split_bytes={split} "
+              f"split_files={result['split']['files_read']}/{result['split']['file_count']}"
+          )
+          PY

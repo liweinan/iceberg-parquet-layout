@@ -1,0 +1,148 @@
+# MinIO holds the warehouse. Spark writes two Iceberg tables into it.
+# DuckDB reads both and compares one filtered aggregate.
+#
+# Host ports are 9100/9101 so this lab can run beside learns/play-duckdb,
+# which already binds 9000/9001. Inside the compose network MinIO is still
+# minio:9000.
+#
+# Proxy: pass BUILD_HTTP_PROXY at build time. Job containers clear every
+# proxy variable so the AWS SDK and DuckDB do not send minio:9000 to Clash.
+
+name: iceberg-parquet-layout
+
+services:
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: password
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      ALL_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      all_proxy: ""
+      NO_PROXY: "*"
+      no_proxy: "*"
+    ports:
+      - "9100:9000"
+      - "9101:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  create-bucket:
+    image: minio/mc
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      ALL_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      all_proxy: ""
+      NO_PROXY: "*"
+      no_proxy: "*"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until mc alias set local http://minio:9000 admin password; do
+          echo '...waiting for minio...'
+          sleep 1
+        done
+        if mc ls local/warehouse >/dev/null 2>&1; then
+          echo 'warehouse bucket already exists'
+        else
+          mc mb -p local/warehouse
+        fi
+        echo 'warehouse bucket ready'
+
+  spark:
+    build:
+      context: ./spark
+      dockerfile: Dockerfile
+      args:
+        HTTP_PROXY: ${BUILD_HTTP_PROXY:-}
+        HTTPS_PROXY: ${BUILD_HTTPS_PROXY:-}
+        NO_PROXY: localhost,127.0.0.1,host.docker.internal,minio
+    image: iceberg-parquet-layout-spark:local
+    user: root
+    depends_on:
+      create-bucket:
+        condition: service_completed_successfully
+    # The image entrypoint is spark-submit. `docker compose run spark
+    # /opt/jobs/write_monolith.py` becomes spark-submit of that file.
+    # 10g leaves room for a 6g heap plus Parquet and Netty direct memory
+    # while the monolithic file is written.
+    mem_limit: 10g
+    ports:
+      - "4040:4040"
+    environment:
+      DATA_SIZE_MB: ${DATA_SIZE_MB:-1024}
+      FILTER_DAY_OFFSET: ${FILTER_DAY_OFFSET:-166}
+      GENERATION_PARTITIONS: ${GENERATION_PARTITIONS:-8}
+      LAYOUT_REPORT: /out/layout_report.json
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: admin
+      AWS_SECRET_ACCESS_KEY: password
+      AWS_EC2_METADATA_DISABLED: "true"
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      ALL_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      all_proxy: ""
+      NO_PROXY: "*"
+      no_proxy: "*"
+    volumes:
+      - ./spark/jobs:/opt/jobs
+      - ./spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - ./out:/out
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  duckdb:
+    build:
+      context: ./duckdb
+      dockerfile: Dockerfile
+      args:
+        HTTP_PROXY: ${BUILD_HTTP_PROXY:-}
+        HTTPS_PROXY: ${BUILD_HTTPS_PROXY:-}
+        NO_PROXY: localhost,127.0.0.1,host.docker.internal,minio
+    image: iceberg-parquet-layout-duckdb:local
+    depends_on:
+      minio:
+        condition: service_healthy
+    mem_limit: 6g
+    environment:
+      LAYOUT_REPORT: /out/layout_report.json
+      COMPARE_RESULT: /out/compare_result.json
+      S3_ENDPOINT: minio:9000
+      S3_ACCESS_KEY: admin
+      S3_SECRET_KEY: password
+      S3_REGION: us-east-1
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      ALL_PROXY: ""
+      http_proxy: ""
+      https_proxy: ""
+      all_proxy: ""
+      NO_PROXY: "*"
+      no_proxy: "*"
+    volumes:
+      - ./duckdb/compare.py:/opt/duckdb/compare.py:ro
+      - ./out:/out
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  minio-data:
