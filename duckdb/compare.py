@@ -65,6 +65,7 @@ def main() -> None:
     }
     result_path.parent.mkdir(parents=True, exist_ok=True)
     result_path.write_text(json.dumps(_json_ready(result), indent=2) + "\n", encoding="utf-8")
+    _write_learning_report(report, result)
 
     if not _same_aggregates(monolith["rows"], split["rows"]):
         raise SystemExit(
@@ -101,6 +102,7 @@ def main() -> None:
 
     result["passed"] = True
     result_path.write_text(json.dumps(_json_ready(result), indent=2) + "\n", encoding="utf-8")
+    _write_learning_report(report, result)
     print("[compare] passed")
     print(f"[compare] wrote {result_path}")
     print(
@@ -110,6 +112,18 @@ def main() -> None:
         "only the matching file. DuckDB still decompresses a page at a time; "
         "the monolith pages are 32MiB and the split pages are 1MiB."
     )
+
+
+def _write_learning_report(layout: dict, result: dict) -> None:
+    """Refresh out/REPORT.md. A writer failure must not hide a failed comparison."""
+    try:
+        from write_report import write_learning_report
+
+        path = write_learning_report(layout, result)
+    except Exception as exc:
+        print(f"[compare] learning report was not written: {exc}")
+        return
+    print(f"[compare] learning report {path}")
 
 
 def measure(name: str, section: dict, filter_day: str) -> dict:
@@ -344,10 +358,18 @@ def _same_aggregates(left: list[dict], right: list[dict]) -> bool:
 def _scan_metrics(explain_text: str, profile_text: str) -> dict:
     """Pull byte and file counts out of DuckDB's JSON explain plan.
 
-    DuckDB 1.5 returns EXPLAIN ANALYZE as JSON. The query total is
-    `total_bytes_read` on the root. Per-scan file counts live in the
-    ICEBERG_SCAN operator's extra_info under "Total Files Read". Older text
-    plans still use "Total Bytes Read: N", which the regex below covers.
+    DuckDB 2.0 nests the counters. `query.total_bytes_scanned` and the
+    ICEBERG_SCAN node's `bytes_scanned` are the Parquet bytes the scan
+    touched. `io.total_bytes_read` also counts catalog and footer reads, so
+    it is only a fallback. `system.peak_buffer_memory` is the buffer peak.
+
+    DuckDB 1.5 put `total_bytes_read` and `system_peak_buffer_memory` on the
+    root, and file counts in extra_info under "Total Files Read". A text
+    plan still uses "Total Bytes Read: N".
+
+    The profiling file is read after EXPLAIN ANALYZE, but DuckDB 2 flushes
+    it when the next statement starts, so a following `duckdb_memory()` query
+    overwrites it with `total_bytes_read: 0`. That profile is ignored.
     """
     found = {
         "bytes_read": None,
@@ -355,18 +377,39 @@ def _scan_metrics(explain_text: str, profile_text: str) -> dict:
         "files_skipped": None,
         "peak_buffer_bytes": None,
     }
-    for blob in (explain_text, profile_text):
-        parsed = _leading_json(blob)
-        if not parsed:
+    explain = _leading_json(explain_text)
+    if explain:
+        _fill_plan_metrics(explain, found)
+    profile = _leading_json(profile_text)
+    if profile and "duckdb_memory" not in str(profile.get("query_name", "")):
+        _fill_plan_metrics(profile, found)
+    if found["bytes_read"] is None:
+        found["bytes_read"] = _metric(explain_text, BYTE_LABELS)
+    if found["files_read"] is None:
+        found["files_read"] = _metric(explain_text, FILES_READ_LABELS) or _metric(profile_text, FILES_READ_LABELS)
+    if found["files_skipped"] is None:
+        found["files_skipped"] = _metric(explain_text, FILES_SKIPPED_LABELS) or _metric(
+            profile_text, FILES_SKIPPED_LABELS
+        )
+    return found
+
+
+def _fill_plan_metrics(parsed: dict, found: dict) -> None:
+    query = parsed.get("query")
+    if found["bytes_read"] is None and isinstance(query, dict) and "total_bytes_scanned" in query:
+        found["bytes_read"] = int(query["total_bytes_scanned"])
+    system = parsed.get("system")
+    if found["peak_buffer_bytes"] is None and isinstance(system, dict) and "peak_buffer_memory" in system:
+        found["peak_buffer_bytes"] = int(system["peak_buffer_memory"])
+    if found["bytes_read"] is None and "total_bytes_read" in parsed:
+        found["bytes_read"] = int(parsed["total_bytes_read"])
+    if found["peak_buffer_bytes"] is None and "system_peak_buffer_memory" in parsed:
+        found["peak_buffer_bytes"] = int(parsed["system_peak_buffer_memory"])
+    for node in _walk(parsed):
+        if not isinstance(node, dict):
             continue
-        if found["bytes_read"] is None and "total_bytes_read" in parsed:
-            found["bytes_read"] = int(parsed["total_bytes_read"])
-        if found["peak_buffer_bytes"] is None and "system_peak_buffer_memory" in parsed:
-            found["peak_buffer_bytes"] = int(parsed["system_peak_buffer_memory"])
-        for node in _walk(parsed):
-            info = node.get("extra_info") if isinstance(node, dict) else None
-            if not isinstance(info, dict):
-                continue
+        info = node.get("extra_info")
+        if isinstance(info, dict):
             files_read = _int_or_none(info.get("Total Files Read"))
             files_skipped = _int_or_none(info.get("Total Files Skipped"))
             if files_read is not None:
@@ -375,15 +418,10 @@ def _scan_metrics(explain_text: str, profile_text: str) -> dict:
                 found["files_skipped"] = (
                     files_skipped if found["files_skipped"] is None else max(found["files_skipped"], files_skipped)
                 )
-    if found["bytes_read"] is None:
-        found["bytes_read"] = _metric(explain_text, BYTE_LABELS) or _metric(profile_text, BYTE_LABELS)
-    if found["files_read"] is None:
-        found["files_read"] = _metric(explain_text, FILES_READ_LABELS) or _metric(profile_text, FILES_READ_LABELS)
-    if found["files_skipped"] is None:
-        found["files_skipped"] = _metric(explain_text, FILES_SKIPPED_LABELS) or _metric(
-            profile_text, FILES_SKIPPED_LABELS
-        )
-    return found
+            function = str(info.get("Function") or "")
+            scanned = _int_or_none(node.get("bytes_scanned"))
+            if scanned is not None and "ICEBERG" in function.upper():
+                found["bytes_read"] = scanned
 
 
 def _leading_json(text: str) -> dict | None:

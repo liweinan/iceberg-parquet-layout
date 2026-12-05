@@ -37,4 +37,9 @@ jobs:
               f"ok monolith_bytes={monolith} split_bytes={split} "
               f"split_files={result['split']['files_read']}/{result['split']['file_count']}"
           )
+          report = Path("out/REPORT.md").read_text()
+          for needle in (f"{monolith:,}", f"{split:,}", "Passed."):
+              if needle not in report:
+                  raise SystemExit(f"out/REPORT.md does not contain {needle!r}")
+          print("ok learning report")
           PY

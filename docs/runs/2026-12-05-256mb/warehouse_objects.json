@@ -1,0 +1,73 @@
+{
+  "listed_from": "mc ls --recursive --json local/warehouse/iceberg/lab after the 2026-12-05 DATA_SIZE_MB=256 run",
+  "objects": [
+    {
+      "key": "events_monolith/data/00000-9-ac170a47-3add-4cb5-980b-b9c5a01399d5-0-00001.parquet",
+      "size_bytes": 273586380
+    },
+    {
+      "key": "events_monolith/metadata/f4fe5577-4ad9-4740-a946-ca3448bec93b-m0.avro",
+      "size_bytes": 7615
+    },
+    {
+      "key": "events_monolith/metadata/snap-2223880865348174918-1-f4fe5577-4ad9-4740-a946-ca3448bec93b.avro",
+      "size_bytes": 4458
+    },
+    {
+      "key": "events_monolith/metadata/v1.metadata.json",
+      "size_bytes": 1535
+    },
+    {
+      "key": "events_monolith/metadata/v2.metadata.json",
+      "size_bytes": 2654
+    },
+    {
+      "key": "events_monolith/metadata/version-hint.text",
+      "size_bytes": 1
+    },
+    {
+      "key": "events_split/data/00000-3-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+      "size_bytes": 51699614
+    },
+    {
+      "key": "events_split/data/00001-4-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+      "size_bytes": 54737748
+    },
+    {
+      "key": "events_split/data/00002-5-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+      "size_bytes": 57774735
+    },
+    {
+      "key": "events_split/data/00003-6-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+      "size_bytes": 54729318
+    },
+    {
+      "key": "events_split/data/00004-7-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+      "size_bytes": 54718633
+    },
+    {
+      "key": "events_split/metadata/d3b87cb2-152f-43ff-b804-24f764030ad4-m0.avro",
+      "size_bytes": 7829
+    },
+    {
+      "key": "events_split/metadata/snap-4235175110293282955-1-d3b87cb2-152f-43ff-b804-24f764030ad4.avro",
+      "size_bytes": 4455
+    },
+    {
+      "key": "events_split/metadata/v1.metadata.json",
+      "size_bytes": 1528
+    },
+    {
+      "key": "events_split/metadata/v2.metadata.json",
+      "size_bytes": 1752
+    },
+    {
+      "key": "events_split/metadata/v3.metadata.json",
+      "size_bytes": 2863
+    },
+    {
+      "key": "events_split/metadata/version-hint.text",
+      "size_bytes": 1
+    }
+  ]
+}

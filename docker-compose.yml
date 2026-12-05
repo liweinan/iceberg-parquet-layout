@@ -145,6 +145,7 @@ services:
       no_proxy: "*"
     volumes:
       - ./duckdb/compare.py:/opt/duckdb/compare.py:ro
+      - ./duckdb/write_report.py:/opt/duckdb/write_report.py:ro
       - ./out:/out
     extra_hosts:
       - "host.docker.internal:host-gateway"

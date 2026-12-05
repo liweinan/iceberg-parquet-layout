@@ -1,0 +1,132 @@
+{
+  "total_bytes_written": 0,
+  "total_bytes_read": 271487027,
+  "system_peak_temp_dir_size": 0,
+  "system_peak_buffer_memory": 599653136,
+  "rows_returned": 0,
+  "wal_replay_entry_count": 0,
+  "result_set_size": 0,
+  "query_name": "EXPLAIN ANALYZE SELECT category,\n       count(*) AS row_count,\n       sum(amount) AS amount_sum,\n       sum(octet_length(payload)) AS payload_bytes\nFROM iceberg_scan(\n    's3://warehouse/iceberg/lab/events_monolith',\n    version = 'v2',\n    allow_moved_paths = true\n)\nWHERE event_date = DATE '2024-06-15'\nGROUP BY category\nORDER BY category",
+  "waiting_to_attach_latency": 0.0,
+  "attach_load_storage_latency": 0.0,
+  "blocked_thread_time": 0.0,
+  "cpu_time": 0.14089232100000001,
+  "extra_info": {},
+  "total_memory_allocated": 3670016,
+  "cumulative_cardinality": 5840,
+  "checkpoint_latency": 0.0,
+  "cumulative_rows_scanned": 2097152,
+  "write_to_wal_latency": 0.0,
+  "latency": 0.147803291,
+  "attach_replay_wal_latency": 0.0,
+  "commit_local_storage_latency": 0.0,
+  "children": [
+    {
+      "system_peak_temp_dir_size": 0,
+      "system_peak_buffer_memory": 0,
+      "result_set_size": 0,
+      "operator_timing": 2.5e-07,
+      "operator_type": "EXPLAIN_ANALYZE",
+      "cpu_time": 0.14089232100000001,
+      "extra_info": {},
+      "cumulative_cardinality": 5840,
+      "cumulative_rows_scanned": 2097152,
+      "operator_cardinality": 0,
+      "operator_name": "EXPLAIN_ANALYZE",
+      "operator_rows_scanned": 0,
+      "children": [
+        {
+          "system_peak_temp_dir_size": 0,
+          "system_peak_buffer_memory": 0,
+          "result_set_size": 288,
+          "operator_timing": 0.000282376,
+          "operator_type": "ORDER_BY",
+          "cpu_time": 0.140892071,
+          "extra_info": {
+            "Order By": "iceberg_scan.category ASC"
+          },
+          "cumulative_cardinality": 5840,
+          "cumulative_rows_scanned": 2097152,
+          "operator_cardinality": 8,
+          "operator_name": "ORDER_BY",
+          "operator_rows_scanned": 0,
+          "children": [
+            {
+              "system_peak_temp_dir_size": 0,
+              "system_peak_buffer_memory": 0,
+              "result_set_size": 288,
+              "operator_timing": 0.00039958,
+              "operator_type": "HASH_GROUP_BY",
+              "cpu_time": 0.140609695,
+              "extra_info": {
+                "Groups": "#0",
+                "Aggregates": [
+                  "count_star()",
+                  "sum(#1)",
+                  "sum(#2)"
+                ],
+                "Estimated Cardinality": "95036"
+              },
+              "cumulative_cardinality": 5832,
+              "cumulative_rows_scanned": 2097152,
+              "operator_cardinality": 8,
+              "operator_name": "HASH_GROUP_BY",
+              "operator_rows_scanned": 0,
+              "children": [
+                {
+                  "system_peak_temp_dir_size": 0,
+                  "system_peak_buffer_memory": 0,
+                  "result_set_size": 58240,
+                  "operator_timing": 0.00010036500000000011,
+                  "operator_type": "PROJECTION",
+                  "cpu_time": 0.140210115,
+                  "extra_info": {
+                    "Projections": [
+                      "category",
+                      "amount",
+                      "octet_length(payload)"
+                    ],
+                    "Estimated Cardinality": "104857"
+                  },
+                  "cumulative_cardinality": 5824,
+                  "cumulative_rows_scanned": 2097152,
+                  "operator_cardinality": 2912,
+                  "operator_name": "PROJECTION",
+                  "operator_rows_scanned": 0,
+                  "children": [
+                    {
+                      "system_peak_temp_dir_size": 0,
+                      "system_peak_buffer_memory": 0,
+                      "result_set_size": 81536,
+                      "operator_timing": 0.14010975,
+                      "operator_type": "TABLE_SCAN",
+                      "cpu_time": 0.14010975,
+                      "extra_info": {
+                        "Function": "ICEBERG_SCAN",
+                        "Projections": [
+                          "category",
+                          "amount",
+                          "payload"
+                        ],
+                        "Filters": "event_date='2024-06-15'::DATE",
+                        "Estimated Cardinality": "104857",
+                        "Total Files Read": "1",
+                        "Filename(s)": "s3://warehouse/iceberg/lab/events_monolith/data/00000-9-ac170a47-3add-4cb5-980b-b9c5a01399d5-0-00001.parquet"
+                      },
+                      "cumulative_cardinality": 2912,
+                      "cumulative_rows_scanned": 2097152,
+                      "operator_cardinality": 2912,
+                      "operator_name": "ICEBERG_SCAN",
+                      "operator_rows_scanned": 2097152,
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "monolith": {
+    "columns": [
+      "manifest_path",
+      "manifest_sequence_number",
+      "manifest_content",
+      "status",
+      "content",
+      "file_path",
+      "file_format",
+      "record_count"
+    ],
+    "rows": [
+      {
+        "manifest_path": "s3://warehouse/iceberg/lab/events_monolith/metadata/f4fe5577-4ad9-4740-a946-ca3448bec93b-m0.avro",
+        "manifest_sequence_number": 1,
+        "manifest_content": "DATA",
+        "status": "ADDED",
+        "content": "EXISTING",
+        "file_path": "s3://warehouse/iceberg/lab/events_monolith/data/00000-9-ac170a47-3add-4cb5-980b-b9c5a01399d5-0-00001.parquet",
+        "file_format": "PARQUET",
+        "record_count": 524288
+      }
+    ]
+  },
+  "split": {
+    "columns": [
+      "manifest_path",
+      "manifest_sequence_number",
+      "manifest_content",
+      "status",
+      "content",
+      "file_path",
+      "file_format",
+      "record_count"
+    ],
+    "rows": [
+      {
+        "manifest_path": "s3://warehouse/iceberg/lab/events_split/metadata/d3b87cb2-152f-43ff-b804-24f764030ad4-m0.avro",
+        "manifest_sequence_number": 1,
+        "manifest_content": "DATA",
+        "status": "ADDED",
+        "content": "EXISTING",
+        "file_path": "s3://warehouse/iceberg/lab/events_split/data/00000-3-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+        "file_format": "PARQUET",
+        "record_count": 99042
+      },
+      {
+        "manifest_path": "s3://warehouse/iceberg/lab/events_split/metadata/d3b87cb2-152f-43ff-b804-24f764030ad4-m0.avro",
+        "manifest_sequence_number": 1,
+        "manifest_content": "DATA",
+        "status": "ADDED",
+        "content": "EXISTING",
+        "file_path": "s3://warehouse/iceberg/lab/events_split/data/00001-4-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+        "file_format": "PARQUET",
+        "record_count": 104868
+      },
+      {
+        "manifest_path": "s3://warehouse/iceberg/lab/events_split/metadata/d3b87cb2-152f-43ff-b804-24f764030ad4-m0.avro",
+        "manifest_sequence_number": 1,
+        "manifest_content": "DATA",
+        "status": "ADDED",
+        "content": "EXISTING",
+        "file_path": "s3://warehouse/iceberg/lab/events_split/data/00002-5-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+        "file_format": "PARQUET",
+        "record_count": 110694
+      },
+      {
+        "manifest_path": "s3://warehouse/iceberg/lab/events_split/metadata/d3b87cb2-152f-43ff-b804-24f764030ad4-m0.avro",
+        "manifest_sequence_number": 1,
+        "manifest_content": "DATA",
+        "status": "ADDED",
+        "content": "EXISTING",
+        "file_path": "s3://warehouse/iceberg/lab/events_split/data/00003-6-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+        "file_format": "PARQUET",
+        "record_count": 104852
+      },
+      {
+        "manifest_path": "s3://warehouse/iceberg/lab/events_split/metadata/d3b87cb2-152f-43ff-b804-24f764030ad4-m0.avro",
+        "manifest_sequence_number": 1,
+        "manifest_content": "DATA",
+        "status": "ADDED",
+        "content": "EXISTING",
+        "file_path": "s3://warehouse/iceberg/lab/events_split/data/00004-7-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+        "file_format": "PARQUET",
+        "record_count": 104832
+      }
+    ]
+  }
+}

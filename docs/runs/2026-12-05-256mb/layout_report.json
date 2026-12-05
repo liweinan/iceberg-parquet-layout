@@ -1,0 +1,236 @@
+{
+  "generated_at": "2026-12-05T07:34:44.510869+00:00",
+  "data_size_mb": 256,
+  "row_count": 524288,
+  "payload_bytes": 512,
+  "category_count": 8,
+  "date_origin": "2024-01-01",
+  "date_span_days": 180,
+  "filter_day_offset": 166,
+  "filter_date": "2024-06-15",
+  "split_target_file_bytes": 67108864,
+  "split_slice_bytes": 60397977,
+  "notes": {
+    "row_group_size_bytes": "Configured Parquet row-group flush boundary. DuckDB prints the measured row-group size from the file footer.",
+    "page_size_bytes": "Configured Parquet page size. A reader decompresses a page into a buffer; it does not allocate the whole row group up front.",
+    "split_slice_bytes": "Bytes aimed at each range partition. It sits under split_target_file_bytes so a task writes one file instead of a full file plus a tiny remainder."
+  },
+  "monolith": {
+    "table": "demo.lab.events_monolith",
+    "metadata_location": "s3://warehouse/iceberg/lab/events_monolith/metadata/v2.metadata.json",
+    "target_file_bytes": 2097152000,
+    "row_group_size_bytes": 2097152000,
+    "page_size_bytes": 33554432,
+    "filter_date_row_count": 2912,
+    "file_count": 1,
+    "total_bytes": 273586380,
+    "total_records": 524288,
+    "files": [
+      {
+        "path": "s3://warehouse/iceberg/lab/events_monolith/data/00000-9-ac170a47-3add-4cb5-980b-b9c5a01399d5-0-00001.parquet",
+        "size_bytes": 273586380,
+        "record_count": 524288,
+        "event_date_lower": "2024-01-01",
+        "event_date_upper": "2024-06-28",
+        "event_date_span_days": 179,
+        "lower_bounds": {
+          "event_id": 0,
+          "event_date": "2024-01-01",
+          "category": 0,
+          "amount": 0.0
+        },
+        "upper_bounds": {
+          "event_id": 524287,
+          "event_date": "2024-06-28",
+          "category": 7,
+          "amount": 9999.0
+        },
+        "lower_bounds_hex": {
+          "1": "0000000000000000",
+          "2": "0b4d0000",
+          "3": "00000000",
+          "4": "0000000000000000"
+        },
+        "upper_bounds_hex": {
+          "1": "ffff070000000000",
+          "2": "be4d0000",
+          "3": "07000000",
+          "4": "000000008087c340"
+        }
+      }
+    ]
+  },
+  "split": {
+    "table": "demo.lab.events_split",
+    "metadata_location": "s3://warehouse/iceberg/lab/events_split/metadata/v3.metadata.json",
+    "target_file_bytes": 67108864,
+    "row_group_size_bytes": 67108864,
+    "page_size_bytes": 1048576,
+    "filter_date_row_count": 2912,
+    "file_count": 5,
+    "total_bytes": 273660048,
+    "total_records": 524288,
+    "files": [
+      {
+        "path": "s3://warehouse/iceberg/lab/events_split/data/00000-3-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+        "size_bytes": 51699614,
+        "record_count": 99042,
+        "event_date_lower": "2024-01-01",
+        "event_date_upper": "2024-02-03",
+        "event_date_span_days": 33,
+        "lower_bounds": {
+          "event_id": 0,
+          "event_date": "2024-01-01",
+          "category": 0,
+          "amount": 0.0
+        },
+        "upper_bounds": {
+          "event_id": 524193,
+          "event_date": "2024-02-03",
+          "category": 7,
+          "amount": 9999.0
+        },
+        "lower_bounds_hex": {
+          "1": "0000000000000000",
+          "2": "0b4d0000",
+          "3": "00000000",
+          "4": "0000000000000000"
+        },
+        "upper_bounds_hex": {
+          "1": "a1ff070000000000",
+          "2": "2c4d0000",
+          "3": "07000000",
+          "4": "000000008087c340"
+        }
+      },
+      {
+        "path": "s3://warehouse/iceberg/lab/events_split/data/00001-4-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+        "size_bytes": 54737748,
+        "record_count": 104868,
+        "event_date_lower": "2024-02-04",
+        "event_date_upper": "2024-03-10",
+        "event_date_span_days": 35,
+        "lower_bounds": {
+          "event_id": 34,
+          "event_date": "2024-02-04",
+          "category": 0,
+          "amount": 0.0
+        },
+        "upper_bounds": {
+          "event_id": 524229,
+          "event_date": "2024-03-10",
+          "category": 7,
+          "amount": 9999.0
+        },
+        "lower_bounds_hex": {
+          "1": "2200000000000000",
+          "2": "2d4d0000",
+          "3": "00000000",
+          "4": "0000000000000000"
+        },
+        "upper_bounds_hex": {
+          "1": "c5ff070000000000",
+          "2": "504d0000",
+          "3": "07000000",
+          "4": "000000008087c340"
+        }
+      },
+      {
+        "path": "s3://warehouse/iceberg/lab/events_split/data/00002-5-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+        "size_bytes": 57774735,
+        "record_count": 110694,
+        "event_date_lower": "2024-03-11",
+        "event_date_upper": "2024-04-17",
+        "event_date_span_days": 37,
+        "lower_bounds": {
+          "event_id": 70,
+          "event_date": "2024-03-11",
+          "category": 0,
+          "amount": 0.0
+        },
+        "upper_bounds": {
+          "event_id": 524267,
+          "event_date": "2024-04-17",
+          "category": 7,
+          "amount": 9999.0
+        },
+        "lower_bounds_hex": {
+          "1": "4600000000000000",
+          "2": "514d0000",
+          "3": "00000000",
+          "4": "0000000000000000"
+        },
+        "upper_bounds_hex": {
+          "1": "ebff070000000000",
+          "2": "764d0000",
+          "3": "07000000",
+          "4": "000000008087c340"
+        }
+      },
+      {
+        "path": "s3://warehouse/iceberg/lab/events_split/data/00003-6-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+        "size_bytes": 54729318,
+        "record_count": 104852,
+        "event_date_lower": "2024-04-18",
+        "event_date_upper": "2024-05-23",
+        "event_date_span_days": 35,
+        "lower_bounds": {
+          "event_id": 108,
+          "event_date": "2024-04-18",
+          "category": 0,
+          "amount": 0.0
+        },
+        "upper_bounds": {
+          "event_id": 524287,
+          "event_date": "2024-05-23",
+          "category": 7,
+          "amount": 9999.0
+        },
+        "lower_bounds_hex": {
+          "1": "6c00000000000000",
+          "2": "774d0000",
+          "3": "00000000",
+          "4": "0000000000000000"
+        },
+        "upper_bounds_hex": {
+          "1": "ffff070000000000",
+          "2": "9a4d0000",
+          "3": "07000000",
+          "4": "000000008087c340"
+        }
+      },
+      {
+        "path": "s3://warehouse/iceberg/lab/events_split/data/00004-7-2c1aa9ff-bcdb-42a8-8ce9-4d880717d5b5-0-00001.parquet",
+        "size_bytes": 54718633,
+        "record_count": 104832,
+        "event_date_lower": "2024-05-24",
+        "event_date_upper": "2024-06-28",
+        "event_date_span_days": 35,
+        "lower_bounds": {
+          "event_id": 144,
+          "event_date": "2024-05-24",
+          "category": 0,
+          "amount": 0.0
+        },
+        "upper_bounds": {
+          "event_id": 524159,
+          "event_date": "2024-06-28",
+          "category": 7,
+          "amount": 9999.0
+        },
+        "lower_bounds_hex": {
+          "1": "9000000000000000",
+          "2": "9b4d0000",
+          "3": "00000000",
+          "4": "0000000000000000"
+        },
+        "upper_bounds_hex": {
+          "1": "7fff070000000000",
+          "2": "be4d0000",
+          "3": "07000000",
+          "4": "000000008087c340"
+        }
+      }
+    ]
+  }
+}

@@ -23,14 +23,15 @@ ENV http_proxy=${HTTP_PROXY} \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-# 1.5.5 matches the DuckDB line already used by learns/play-duckdb.
-# compare.py calls iceberg_scan(path, version = '...', allow_moved_paths = true),
-# which is the 1.5 function shape. DuckDB 2.x is intentionally not used here.
-RUN pip install --no-cache-dir "duckdb==1.5.5" \
+# 2.0.1 is the current DuckDB 2.0 line. compare.py calls
+# iceberg_scan(path, version = '...', allow_moved_paths = true). Those
+# parameters are still the 2.0 scan options. The extension is cached here so
+# the running container, which has no proxy, does not download it.
+RUN pip install --no-cache-dir "duckdb==2.0.1" \
     && python -c "import duckdb; c=duckdb.connect('/tmp/ext.duckdb'); c.execute('INSTALL httpfs'); c.execute('INSTALL iceberg'); c.close()" \
     && rm -f /tmp/ext.duckdb
 
 WORKDIR /opt/duckdb
-COPY compare.py /opt/duckdb/compare.py
+COPY compare.py write_report.py /opt/duckdb/
 
 ENTRYPOINT ["python3", "/opt/duckdb/compare.py"]

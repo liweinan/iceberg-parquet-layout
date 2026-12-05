@@ -2,6 +2,8 @@
 
 This lab is about how much of a Parquet table a selective query has to touch. The SQL does not change. The layout of the files does.
 
+The 2026-12-05 `DATA_SIZE_MB=256` run is written up, with the JSON it was measured from, in [DATA_AND_EXECUTION.md](DATA_AND_EXECUTION.md). This page is the mechanism. That page is the evidence.
+
 ## The pieces of a Parquet file
 
 A Parquet file is not one blob of rows.

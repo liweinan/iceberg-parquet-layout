@@ -19,14 +19,14 @@ Two tables, one schema, one query:
 
 Splitting a file is not enough. An unsorted 64MB file still contains every day, so its statistics still match the filter. The rewrite sorts.
 
-The longer explanation is in [docs/LAYOUT_AND_PUSHDOWN.md](docs/LAYOUT_AND_PUSHDOWN.md).
+The longer explanation is in [docs/LAYOUT_AND_PUSHDOWN.md](docs/LAYOUT_AND_PUSHDOWN.md). The captured 256MB run, including schema, Parquet bounds, manifest versions, and the DuckDB plans, is in [docs/DATA_AND_EXECUTION.md](docs/DATA_AND_EXECUTION.md).
 
 ## What is in the stack
 
 - **MinIO** is the object store. The API inside the compose network is `minio:9000`. On the host it is published as `localhost:9100` (console `localhost:9101`) so it does not collide with another lab already bound to 9000.
-- **Spark 3.5.5** runs in local mode. It writes Iceberg through `S3FileIO`. There is no cluster and no Postgres.
+- **Spark 4.1.4** runs in local mode. It writes Iceberg through `S3FileIO`. There is no cluster and no Postgres. Spark 4.3 is newer, and Iceberg 1.12.0 does not publish a 4.3 runtime. The 4.1 jar does not load on 4.3.
 - **Iceberg Hadoop catalog** stores `metadata.json` next to the data files under `s3://warehouse/iceberg`. DuckDB opens that metadata file. A JDBC catalog is not required for this lesson. Creating the namespace directory still goes through Hadoop's S3A filesystem; the Parquet files themselves are written by Iceberg's S3FileIO. Both jars are in the Spark image for that split.
-- **DuckDB 1.5.5** loads `iceberg` and `httpfs` and runs `iceberg_scan` against each table.
+- **DuckDB 2.0.1** loads `iceberg` and `httpfs` and runs `iceberg_scan` against each table.
 
 Credentials are the MinIO demo pair `admin` / `password`. Do not point this compose file at a real bucket.
 
@@ -59,11 +59,23 @@ docker compose run --rm duckdb
 
 Spark UI is on http://localhost:4040 while a Spark container is alive. It exits with the job.
 
-When the script finishes, DuckDB prints a side-by-side count of files, bytes read, and buffer-pool memory. The check that must pass is: the split scan reads less than half as many bytes as the monolith scan, and the aggregates match.
+When the script finishes, DuckDB prints a side-by-side count of files, bytes read, and buffer-pool memory, and writes `out/REPORT.md`. The check that must pass is: the split scan reads less than half as many bytes as the monolith scan, and the aggregates match.
 
-A `DATA_SIZE_MB=256` run produced one 274MB monolith file whose row group spans 2024-01-01 through 2024-06-28, and five split files of 52–58MB. The filter day sat in one of those five. DuckDB read 271MB from the monolith and 54MB from the split layout, opened 1 file either way, and the eight `category` aggregates matched.
+Re-run only the comparison, after both tables already exist:
 
-Details land in:
+```bash
+./scripts/compare_report.sh
+```
+
+That is `docker compose run --rm duckdb`. The container entrypoint measures both layouts and writes the report. To render the markdown again from JSON already in `out/`:
+
+```bash
+docker compose run --rm --entrypoint python3 duckdb /opt/duckdb/write_report.py
+```
+
+The committed evidence is [docs/runs/2026-12-05-256mb](docs/runs/2026-12-05-256mb), written up in [docs/DATA_AND_EXECUTION.md](docs/DATA_AND_EXECUTION.md). That run has one 273,586,380-byte monolith file whose row group spans 2024-01-01 through 2024-06-28, and five split files of 51.7–57.8MB. DuckDB read 271,487,027 bytes from the monolith and 54,224,734 bytes from the split layout. The split plan names only `00004`, the file dated 2024-05-24 through 2024-06-28. The eight `category` aggregates match. Peak buffer was 599,653,136 bytes against 119,380,680.
+
+A fresh run writes the same kind of files under `out/`, which is gitignored:
 
 - `out/layout_report.json` — file paths, sizes, and `event_date` min/max from Iceberg
 - `out/compare_result.json` — DuckDB metrics
@@ -81,7 +93,7 @@ Changing `FILTER_DAY_OFFSET` only takes effect if `write_monolith.py` runs again
 
 ## The query
 
-Both layouts run this shape of SQL. `version` is the metadata file stem (`v1` from `v1.metadata.json`).
+Both layouts run this shape of SQL. `version` is the metadata file stem (`v2` from `v2.metadata.json`). On the captured run the monolith current metadata is `v2` and the split current metadata is `v3`. `v1` is the empty `CREATE TABLE`.
 
 ```sql
 SELECT category,
@@ -89,7 +101,7 @@ SELECT category,
        sum(amount) AS amount_sum,
        sum(octet_length(payload)) AS payload_bytes
 FROM iceberg_scan('s3://warehouse/iceberg/lab/events_monolith',
-                  version = 'v1',
+                  version = 'v2',
                   allow_moved_paths = true)
 WHERE event_date = DATE '2024-06-15'
 GROUP BY category
@@ -104,15 +116,19 @@ ORDER BY category
 
 ```text
 docker-compose.yml          MinIO, bucket bootstrap, Spark, DuckDB
-spark/Dockerfile            Spark 3.5.5 + Iceberg 1.11.0 runtime and AWS bundle
+spark/Dockerfile            Spark 4.1.4 + Iceberg 1.12.0 runtime and S3A jars
 spark/conf/spark-defaults.conf
 spark/jobs/common.py        schema, bounds decoding, layout assertions
 spark/jobs/write_monolith.py
 spark/jobs/rewrite_split.py
-duckdb/Dockerfile           DuckDB 1.5.5 with iceberg and httpfs cached
-duckdb/compare.py
+duckdb/Dockerfile           DuckDB 2.0.1 with iceberg and httpfs cached
+duckdb/compare.py           same filter on both layouts, then the learning report
+duckdb/write_report.py      renders out/REPORT.md from the JSON
+scripts/compare_report.sh   re-runs the DuckDB container when the tables exist
 scripts/run_demo.sh
 docs/LAYOUT_AND_PUSHDOWN.md
+docs/DATA_AND_EXECUTION.md    schema, manifests, and the measured DuckDB plans
+docs/runs/2026-12-05-256mb/   JSON captured from that run
 ```
 
 `python3 spark/jobs/common.py` runs the date-decoder self-check on the host. It does not need PySpark or Docker.

@@ -14,6 +14,8 @@ days, still has to read that row group.
 
 from __future__ import annotations
 
+import os
+
 from pyspark.sql import functions as F
 
 from common import (
@@ -79,6 +81,10 @@ def main() -> None:
             raise SystemExit(f"No rows on {day.isoformat()} in {MONOLITH_TABLE}")
 
         report = new_report(size_mb, rows, offset)
+        report["spark_version"] = spark.version
+        iceberg_version = os.environ.get("ICEBERG_VERSION")
+        if iceberg_version:
+            report["iceberg_version"] = iceberg_version
         report["monolith"] = table_section(
             spark,
             MONOLITH_TABLE,

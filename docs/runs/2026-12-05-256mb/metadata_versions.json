@@ -1,0 +1,46 @@
+{
+  "events_monolith": [
+    {
+      "file": "v1.metadata.json",
+      "bytes": 1535,
+      "snapshots": 0,
+      "current_snapshot_id": -1,
+      "default_sort_order_id": 0,
+      "what": "CREATE TABLE. Empty. Unsorted."
+    },
+    {
+      "file": "v2.metadata.json",
+      "bytes": 2654,
+      "snapshots": 1,
+      "current_snapshot_id": 2223880865348174918,
+      "default_sort_order_id": 0,
+      "what": "Append. 1 data file, 524288 records, 273586380 bytes. Manifest list snap-2223880865348174918-1-f4fe5577-4ad9-4740-a946-ca3448bec93b.avro."
+    }
+  ],
+  "events_split": [
+    {
+      "file": "v1.metadata.json",
+      "bytes": 1528,
+      "snapshots": 0,
+      "current_snapshot_id": -1,
+      "default_sort_order_id": 0,
+      "what": "CREATE TABLE. Empty. Unsorted."
+    },
+    {
+      "file": "v2.metadata.json",
+      "bytes": 1752,
+      "snapshots": 0,
+      "current_snapshot_id": -1,
+      "default_sort_order_id": 1,
+      "what": "ALTER TABLE WRITE ORDERED BY event_date. Metadata only. Sort order 1 is identity(event_date) ASC NULLS FIRST. No data file yet."
+    },
+    {
+      "file": "v3.metadata.json",
+      "bytes": 2863,
+      "snapshots": 1,
+      "current_snapshot_id": 4235175110293282955,
+      "default_sort_order_id": 1,
+      "what": "Append. 5 data files, 524288 records, 273660048 bytes. Manifest list snap-4235175110293282955-1-d3b87cb2-152f-43ff-b804-24f764030ad4.avro."
+    }
+  ]
+}
