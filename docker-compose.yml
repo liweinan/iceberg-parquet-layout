@@ -1,6 +1,11 @@
 # MinIO holds the warehouse. Spark writes two Iceberg tables into it.
 # DuckDB reads both and compares one filtered aggregate.
 #
+# `docker compose up` starts MinIO, creates the bucket, and leaves Spark and
+# DuckDB running. It does not write tables. Jobs are `docker compose exec`
+# into those containers. Spark publishes /out/spark_status.json before it
+# drops a table; DuckDB waits on that file instead of exiting.
+#
 # Host ports are 9100/9101 so this lab can run beside learns/play-duckdb,
 # which already binds 9000/9001. Inside the compose network MinIO is still
 # minio:9000.
@@ -84,10 +89,11 @@ services:
     depends_on:
       create-bucket:
         condition: service_completed_successfully
-    # The image entrypoint is spark-submit. `docker compose run spark
-    # /opt/jobs/write_monolith.py` becomes spark-submit of that file.
+    # keep-alive.sh is PID 1 and sleeps. spark-submit is an exec'd command,
+    # so the container is still there when the JVM exits.
     # 10g leaves room for a 6g heap plus Parquet and Netty direct memory
     # while the monolithic file is written.
+    entrypoint: ["bash", "/opt/jobs/keep-alive.sh"]
     mem_limit: 10g
     ports:
       - "4040:4040"
@@ -96,6 +102,7 @@ services:
       FILTER_DAY_OFFSET: ${FILTER_DAY_OFFSET:-166}
       GENERATION_PARTITIONS: ${GENERATION_PARTITIONS:-8}
       LAYOUT_REPORT: /out/layout_report.json
+      SPARK_STATUS: /out/spark_status.json
       AWS_REGION: us-east-1
       AWS_ACCESS_KEY_ID: admin
       AWS_SECRET_ACCESS_KEY: password
@@ -111,6 +118,7 @@ services:
     volumes:
       - ./spark/jobs:/opt/jobs
       - ./spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - ./spark/sql:/opt/sql:ro
       - ./out:/out
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -127,9 +135,11 @@ services:
     depends_on:
       minio:
         condition: service_healthy
+    entrypoint: ["bash", "/opt/duckdb/keep-alive.sh"]
     mem_limit: 6g
     environment:
       LAYOUT_REPORT: /out/layout_report.json
+      SPARK_STATUS: /out/spark_status.json
       COMPARE_RESULT: /out/compare_result.json
       S3_ENDPOINT: minio:9000
       S3_ACCESS_KEY: admin
@@ -146,6 +156,9 @@ services:
     volumes:
       - ./duckdb/compare.py:/opt/duckdb/compare.py:ro
       - ./duckdb/write_report.py:/opt/duckdb/write_report.py:ro
+      - ./duckdb/keep-alive.sh:/opt/duckdb/keep-alive.sh:ro
+      - ./duckdb/cli_init.sql:/opt/duckdb/cli_init.sql:ro
+      - ./duckdb/sql:/opt/duckdb/sql:ro
       - ./out:/out
     extra_hosts:
       - "host.docker.internal:host-gateway"

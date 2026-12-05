@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 import duckdb
@@ -36,16 +37,15 @@ FILES_SKIPPED_LABELS = ("Total Files Skipped", "Files Skipped")
 # One scan operator reports the total. Taking the max ignores the same number
 # repeated by a parent node in the JSON profile.
 METRIC_PATTERN = r"{label}\s*[:=]\s*\"?([0-9][0-9,]*)"
+# Spark publishes these while it is dropping or rewriting metadata.
+SPARK_BUSY_PHASES = {"monolith", "monolith_done", "split"}
+STATUS_POLL_SECONDS = 5
 
 
 def main() -> None:
     report_path = Path(os.environ.get("LAYOUT_REPORT", "/out/layout_report.json"))
     result_path = Path(os.environ.get("COMPARE_RESULT", "/out/compare_result.json"))
-    if not report_path.exists():
-        raise SystemExit(f"Layout report not found at {report_path}. Run both Spark jobs first.")
-    report = json.loads(report_path.read_text(encoding="utf-8"))
-    if "monolith" not in report or "split" not in report:
-        raise SystemExit("layout report is missing monolith or split. Run rewrite_split.py before compare.")
+    report = _wait_for_report(report_path)
 
     filter_day = report["filter_date"]
     print(f"[compare] duckdb {duckdb.__version__}")
@@ -314,9 +314,73 @@ def memory_snapshot(connection: duckdb.DuckDBPyConnection) -> dict:
     }
 
 
+def _status_path() -> Path:
+    return Path(os.environ.get("SPARK_STATUS", "/out/spark_status.json"))
+
+
+def _read_status() -> dict:
+    path = _status_path()
+    if not path.exists():
+        return {}
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {}
+    if not isinstance(loaded, dict):
+        return {}
+    return loaded
+
+
+def _wait_for_report(report_path: Path) -> dict:
+    """Block while Spark is rewriting, then return a report that has both layouts.
+
+    `docker compose up` leaves both containers running. A compare started during
+    write_monolith.py used to exit because DROP TABLE had removed the metadata
+    file named in the previous report. The status file is the signal to wait.
+    """
+    timeout = int(os.environ.get("SPARK_WAIT_SECONDS", "3600"))
+    deadline = time.monotonic() + timeout
+    while True:
+        status = _read_status()
+        phase = status.get("phase")
+        detail = status.get("detail") or ""
+        if phase == "failed":
+            raise SystemExit(f"[compare] Spark failed: {detail}")
+        if phase not in SPARK_BUSY_PHASES:
+            if not report_path.exists():
+                raise SystemExit(
+                    "[compare] Spark is idle and the layout report is missing. "
+                    "In the Spark container run: bash /opt/jobs/run_pipeline.sh"
+                )
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            if "monolith" not in report or "split" not in report:
+                raise SystemExit(
+                    "[compare] layout report has no split section yet. "
+                    "In the Spark container run: bash /opt/jobs/run_pipeline.sh"
+                )
+            return report
+        print(f"[compare] waiting; Spark phase={phase} {detail}")
+        if time.monotonic() >= deadline:
+            raise SystemExit(
+                f"[compare] Spark is still in phase {phase} after {timeout}s. "
+                "The Spark container is still up: docker compose exec spark bash"
+            )
+        time.sleep(STATUS_POLL_SECONDS)
+
+
 def _explain_analyze(connection: duckdb.DuckDBPyConnection, sql: str) -> str:
-    cursor = connection.execute("EXPLAIN ANALYZE " + sql)
-    return "\n".join(" | ".join(str(cell) for cell in row) for row in cursor.fetchall())
+    while True:
+        try:
+            cursor = connection.execute("EXPLAIN ANALYZE " + sql)
+        except duckdb.Error as exc:
+            message = str(exc)
+            phase = _read_status().get("phase")
+            if "metadata file not found" in message and phase in SPARK_BUSY_PHASES:
+                print(f"[compare] metadata not published yet; Spark phase={phase}")
+                time.sleep(STATUS_POLL_SECONDS)
+                continue
+            raise SystemExit(f"[compare] query failed:\n{message}") from None
+        return "\n".join(" | ".join(str(cell) for cell in row) for row in cursor.fetchall())
 
 
 def _disable_profiling(connection: duckdb.DuckDBPyConnection) -> None:

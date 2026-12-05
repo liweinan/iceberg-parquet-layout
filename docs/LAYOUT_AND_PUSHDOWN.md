@@ -78,7 +78,7 @@ DuckDB then checks that the SQL result matches and that the split scan reads sig
 
 ## Experiments
 
-- Remove `sum(octet_length(payload))` from `duckdb/compare.py` and rerun only the DuckDB container. Byte counts drop on both sides. The ratio can remain, but you are no longer moving the column that makes the file large.
+- Remove `sum(octet_length(payload))` from `duckdb/compare.py` and run `./scripts/compare_report.sh`. Byte counts drop on both sides. The ratio can remain, but you are no longer moving the column that makes the file large.
 - Change `write.distribution-mode` to `none` in `split_table_properties` and skip the `WRITE ORDERED BY`. You get small files whose bounds still span all 180 days. The Spark assertion on the date span should fail before DuckDB runs.
 - Raise `DATA_SIZE_MB`. Give the Docker VM more than the 10GB container cap if the Spark heap starts to thrash. Heap itself is `spark.driver.memory` in `spark/conf/spark-defaults.conf`, and `spark-submit` reads that before the JVM exists.
-- Point `FILTER_DAY_OFFSET` at another day (`0` through `179`) and rerun from `write_monolith.py`. The split files that contain the new day are a different subset. The monolith still cannot skip.
+- Point `FILTER_DAY_OFFSET` at another day (`0` through `179`) and exec `write_monolith.py`, then `rewrite_split.py`, into the running Spark container. The split files that contain the new day are a different subset. The monolith still cannot skip. The tours hard-code `2024-06-15`; change that date in the SQL files too.

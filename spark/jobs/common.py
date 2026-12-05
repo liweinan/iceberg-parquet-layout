@@ -79,6 +79,7 @@ NAMESPACE = "demo.lab"
 MONOLITH_TABLE = "demo.lab.events_monolith"
 SPLIT_TABLE = "demo.lab.events_split"
 DEFAULT_REPORT_PATH = "/out/layout_report.json"
+DEFAULT_STATUS_PATH = "/out/spark_status.json"
 
 UNIX_EPOCH = date(1970, 1, 1)
 
@@ -394,6 +395,35 @@ def save_report(report: dict, path: Path | None = None) -> Path:
     return report_path
 
 
+def status_path_from_env() -> Path:
+    return Path(os.environ.get("SPARK_STATUS", DEFAULT_STATUS_PATH))
+
+
+def write_status(phase: str, detail: str) -> None:
+    """Publish what the Spark container is doing so DuckDB can wait.
+
+    phase is one of: monolith, monolith_done, split, ready, failed.
+    DuckDB treats the first three as "a write is in progress" and does not
+    open metadata that this process is about to drop. The file is replaced
+    atomically so a reader never sees a half-written document.
+    """
+    path = status_path_from_env()
+    payload = {
+        "phase": phase,
+        "detail": detail,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(path)
+    except OSError as exc:
+        print(f"[status] could not write {path}: {exc}")
+    else:
+        print(f"[status] phase={phase} {detail}")
+
+
 def assert_monolith_layout(files: list[dict]) -> None:
     """The bad layout: one or two files, and each one covers every day."""
     if len(files) not in (1, 2):
@@ -574,6 +604,15 @@ def _self_check() -> None:
     decoded, _details = extract_event_date({2: raw})
     if decoded != "2024-06-15":
         raise SystemExit(f"event_date decoder returned {decoded}")
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as directory:
+        os.environ["SPARK_STATUS"] = str(Path(directory) / "spark_status.json")
+        write_status("ready", "self-check")
+        loaded = json.loads(Path(os.environ["SPARK_STATUS"]).read_text(encoding="utf-8"))
+        if loaded["phase"] != "ready" or loaded["detail"] != "self-check":
+            raise SystemExit(f"write_status round-trip failed: {loaded}")
+        os.environ.pop("SPARK_STATUS", None)
     print("common.py self-check ok")
 
 

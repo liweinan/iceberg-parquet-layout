@@ -40,10 +40,14 @@ from common import (
     row_count_for,
     save_report,
     table_section,
+    write_status,
 )
 
 
 def main() -> None:
+    # Publish this before the session starts. DROP TABLE removes the metadata
+    # file DuckDB may already be trying to open; the status file tells it to wait.
+    write_status("monolith", "starting write_monolith.py")
     size_mb = data_size_mb()
     rows = row_count_for(size_mb)
     offset = filter_day_offset()
@@ -53,8 +57,9 @@ def main() -> None:
         f"target_mib={size_mb} filter_date={day.isoformat()}"
     )
 
-    spark = build_spark("iceberg-parquet-layout-monolith")
+    spark = None
     try:
+        spark = build_spark("iceberg-parquet-layout-monolith")
         # One task for the write. A shuffle partition count of 1 is a backstop
         # in case distribution-mode=none is ignored and Iceberg shuffles anyway.
         spark.conf.set("spark.sql.shuffle.partitions", "1")
@@ -101,8 +106,16 @@ def main() -> None:
         print(f"[monolith] filter_date_row_count={filter_rows}")
         print(f"[monolith] metadata={report['monolith']['metadata_location']}")
         print(f"[monolith] wrote {path}")
+        write_status(
+            "monolith_done",
+            "monolith is written; DuckDB waits until rewrite_split.py finishes",
+        )
+    except BaseException as exc:
+        write_status("failed", f"write_monolith.py: {exc}")
+        raise
     finally:
-        spark.stop()
+        if spark is not None:
+            spark.stop()
 
 
 def _assert_payload_length(spark, rows: int) -> None:

@@ -8,9 +8,29 @@ DuckDB has no catalog client in this lab. The shell points at the table director
 
 Run `./scripts/run_demo.sh` before either CLI. The tours assume the default filter day, `2024-06-15`. If you changed `FILTER_DAY_OFFSET`, change that date in the SQL files too.
 
+`docker compose up -d` leaves MinIO, Spark, and DuckDB running. On Spark and DuckDB the entrypoint is `keep-alive.sh`. With no arguments it replaces itself with `sleep infinity`, and that sleep is PID 1. `docker compose exec` runs the command you pass beside that sleep. When the command exits, PID 1 is still the sleep, so the container stays up.
+
+[scripts/spark_sql.sh](../scripts/spark_sql.sh) and [scripts/duckdb_cli.sh](../scripts/duckdb_cli.sh) are those `exec` lines. They add `-it` when you are at a terminal.
+
+```bash
+docker compose up -d
+
+docker compose exec -it spark bash
+docker compose exec -it spark /opt/spark/bin/spark-sql
+docker compose exec spark bash /opt/jobs/run_pipeline.sh
+
+docker compose exec -it duckdb bash
+docker compose exec -it duckdb duckdb -init /opt/duckdb/cli_init.sql
+docker compose exec duckdb python3 /opt/duckdb/compare.py
+
+docker compose exec minio sh
+```
+
+Inside `spark-sql`, `SHOW TABLES IN demo.lab` lists the two tables. Inside the DuckDB shell, `cli_init.sql` has already loaded `iceberg` and the MinIO secret, so `iceberg_scan` can run immediately. `compare.py` reads `/out/spark_status.json` and waits while Spark's phase is `monolith`, `monolith_done`, or `split`.
+
 ## Spark SQL
 
-The image entrypoint is `spark-submit`. [scripts/spark_sql.sh](../scripts/spark_sql.sh) switches it to `/opt/spark/bin/spark-sql` and mounts [spark/sql](../spark/sql) at `/opt/sql`. `spark-defaults.conf` already sets the `demo` catalog, the S3 endpoint, and the MinIO keys.
+[scripts/spark_sql.sh](../scripts/spark_sql.sh) execs `/opt/spark/bin/spark-sql` in the running Spark container. [spark/sql](../spark/sql) is mounted at `/opt/sql`. `spark-defaults.conf` already sets the `demo` catalog, the S3 endpoint, and the MinIO keys.
 
 ```bash
 ./scripts/spark_sql.sh

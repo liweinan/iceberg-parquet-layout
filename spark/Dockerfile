@@ -73,11 +73,11 @@ COPY conf/spark-defaults.conf /opt/spark/conf/spark-defaults.conf
 COPY jobs/ /opt/jobs/
 
 # spark-submit reads spark-defaults.conf, including spark.driver.memory,
-# before it starts the JVM. Launching the jobs with plain python would make
-# that setting easy to miss, so the image entrypoint is spark-submit itself.
+# before it starts the JVM. Jobs are launched with spark-submit from
+# keep-alive.sh or run_pipeline.sh. The image itself stays up so a shell
+# or spark-sql can be exec'd after a job finishes.
 RUN chown -R spark:spark /opt/spark/conf /opt/jobs
 
 USER spark
 WORKDIR /opt/jobs
-ENTRYPOINT ["/opt/spark/bin/spark-submit"]
-CMD ["/opt/jobs/write_monolith.py"]
+ENTRYPOINT ["bash", "/opt/jobs/keep-alive.sh"]

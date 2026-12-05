@@ -49,7 +49,7 @@ RUN apt-get update \
     && duckdb -c "INSTALL httpfs; INSTALL iceberg; SELECT version();"
 
 WORKDIR /opt/duckdb
-COPY compare.py write_report.py cli_init.sql /opt/duckdb/
+COPY compare.py write_report.py cli_init.sql keep-alive.sh /opt/duckdb/
 COPY sql/ /opt/duckdb/sql/
 
-ENTRYPOINT ["python3", "/opt/duckdb/compare.py"]
+ENTRYPOINT ["bash", "/opt/duckdb/keep-alive.sh"]

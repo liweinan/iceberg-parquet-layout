@@ -6,23 +6,23 @@ This page is two things at once: the commands that produce the analysis, and the
 
 ## Run it
 
-From the project root, one command writes both tables and prints the comparison:
+From the project root, bring the containers up, then write both tables and print the comparison. `docker compose up -d` leaves Spark and DuckDB running and does not itself write tables. `run_demo.sh` execs the pipeline into the Spark container and starts `compare.py` in the DuckDB container while that write is still going. Compare prints `waiting` until `/out/spark_status.json` says `ready`. Both containers are still up at the end.
 
 ```bash
+docker compose up -d
 DATA_SIZE_MB=256 ./scripts/run_demo.sh
 ```
 
-`scripts/run_demo.sh` does five steps. After each one, this is the file or the stdout to read:
+`scripts/run_demo.sh` does these steps. After each one, this is the file or the stdout to read:
 
 | Step | Command inside the script | What you should see |
 | --- | --- | --- |
 | Build | `docker compose build` | Spark and DuckDB images |
-| Warehouse | `docker compose up -d minio` then `docker compose run --rm create-bucket` | `warehouse bucket ready` |
-| Monolith | `docker compose run --rm spark /opt/jobs/write_monolith.py` | One file, `event_date` spanning every day, then `wrote /out/layout_report.json` |
-| Split | `docker compose run --rm spark /opt/jobs/rewrite_split.py` | Five files, narrow date spans, `files_covering_<day>=1 of 5` |
-| Compare | `docker compose run --rm duckdb` | Side-by-side bytes, eight matching groups, `[compare] passed`, and `out/REPORT.md` |
+| Services | `docker compose up -d` then `docker compose run --rm create-bucket` | `warehouse bucket ready`, then Spark and DuckDB stay up |
+| Pipeline | `docker compose exec spark bash /opt/jobs/run_pipeline.sh` | `[status] phase=monolith`, one wide file, then `[status] phase=split`, five files, `files_covering_<day>=1 of 5`, then `phase=ready` |
+| Compare | `docker compose exec duckdb python3 /opt/duckdb/compare.py` | `[compare] waiting` while the phase is not `ready`, then side-by-side bytes, eight matching groups, `[compare] passed`, and `out/REPORT.md` |
 
-The DuckDB container's entrypoint is `compare.py`. It runs the same SQL on both tables, writes `out/explain_monolith.txt` and `out/explain_split.txt`, then `write_report.py` turns that JSON into `out/REPORT.md`.
+`compare.py` runs the same SQL on both tables, writes `out/explain_monolith.txt` and `out/explain_split.txt`, then `write_report.py` turns that JSON into `out/REPORT.md`.
 
 If the tables are already in MinIO and `out/layout_report.json` is still there, skip the Spark jobs:
 
@@ -30,10 +30,10 @@ If the tables are already in MinIO and `out/layout_report.json` is still there, 
 ./scripts/compare_report.sh
 ```
 
-That only reruns the DuckDB container. To render the markdown again without scanning:
+That execs `compare.py` in the DuckDB container left running by `up`. If `/out/spark_status.json` still says a write is in progress, compare waits. To render the markdown again without scanning:
 
 ```bash
-docker compose run --rm --entrypoint python3 duckdb /opt/duckdb/write_report.py
+docker compose exec -T duckdb python3 /opt/duckdb/write_report.py
 ```
 
 After the demo, the two CLIs walk the same warehouse and print the plan. Either command is enough; `analyze.sh` runs both.
@@ -86,11 +86,11 @@ There are 524,288 rows and 180 days. `180 * 2912 = 524,160`, so the first 128 of
 `run_demo.sh` runs the two Spark jobs back to back. To run one of them again:
 
 ```bash
-docker compose run --rm spark /opt/jobs/write_monolith.py
-docker compose run --rm spark /opt/jobs/rewrite_split.py
+docker compose exec spark /opt/spark/bin/spark-submit /opt/jobs/write_monolith.py
+docker compose exec spark /opt/spark/bin/spark-submit /opt/jobs/rewrite_split.py
 ```
 
-Each job prints a table of `bytes`, `records`, `span_days`, and `event_date`, then writes `out/layout_report.json`. The split job also prints `files_covering_2024-06-15=1 of 5`. That line is the layout check before DuckDB starts. Open the JSON for the decoded bounds and the raw hex:
+Each job prints a table of `bytes`, `records`, `span_days`, and `event_date`, then writes `out/layout_report.json`. The split job also prints `files_covering_2024-06-15=1 of 5`. That line is the layout check. When `run_demo.sh` has already started compare, DuckDB is still in `waiting` at this point and scans only after the status phase becomes `ready`. Open the JSON for the decoded bounds and the raw hex:
 
 ```bash
 python3 -m json.tool out/layout_report.json
@@ -141,7 +141,7 @@ Parquet footers, read back by DuckDB `parquet_metadata` inside `compare.py`, agr
 
 Iceberg does not update a Parquet file in place. A commit writes a new `vN.metadata.json`. `version-hint.text` is one byte, the current version number, for the Hadoop catalog.
 
-List the objects the commits left in MinIO. The `create-bucket` image has `mc`. This prints every data file, metadata JSON, manifest, and manifest list, with sizes:
+List the objects the commits left in MinIO. MinIO is already up from `docker compose up -d`. The `create-bucket` image is the one with `mc`; this starts that client, lists the bucket, and removes the container. It prints every data file, metadata JSON, manifest, and manifest list, with sizes:
 
 ```bash
 docker compose run --rm --no-deps --entrypoint /bin/sh create-bucket -c '
@@ -325,6 +325,7 @@ The comparison script asserts the byte ratio and the matching aggregates. It pri
 
 | Path | Produced by | What it is |
 | --- | --- | --- |
+| `out/spark_status.json` | `write_status` in the Spark jobs, and `run_pipeline.sh` before the first submit | `monolith`, `monolith_done`, `split`, `ready`, or `failed`. `compare.py` waits on the first three |
 | `out/layout_report.json` | `write_monolith.py`, then `rewrite_split.py` | Paths, sizes, decoded bounds, raw hex |
 | `out/compare_result.json` | `compare.py` | Bytes, files opened, peak buffer, cache, aggregates, footer row groups |
 | `out/explain_monolith.txt`, `out/explain_split.txt` | `compare.py` | `EXPLAIN ANALYZE` for each layout |

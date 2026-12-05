@@ -5,11 +5,11 @@
 #
 #   ./scripts/compare_report.sh
 #
-# The container entrypoint is compare.py. It measures both layouts, writes
-# out/compare_result.json, and writes out/REPORT.md. To rebuild the markdown
-# from JSON that is already on disk, without scanning again:
+# compare.py measures both layouts, writes out/compare_result.json, and writes
+# out/REPORT.md. It waits while /out/spark_status.json says Spark is writing.
+# To rebuild the markdown from JSON that is already on disk, without scanning:
 #
-#   docker compose run --rm --entrypoint python3 duckdb /opt/duckdb/write_report.py
+#   docker compose exec -T duckdb python3 /opt/duckdb/write_report.py
 
 set -euo pipefail
 
@@ -21,7 +21,7 @@ if [[ ! -f out/layout_report.json ]]; then
   exit 1
 fi
 
-docker compose up -d minio
-docker compose run --rm duckdb
+docker compose up -d duckdb
+docker compose exec -T duckdb python3 /opt/duckdb/compare.py
 
 echo "Learning report: ${ROOT}/out/REPORT.md"

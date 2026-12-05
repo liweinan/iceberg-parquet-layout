@@ -39,17 +39,20 @@ from common import (
     split_slice_bytes,
     split_table_properties,
     table_section,
+    write_status,
 )
 
 
 def main() -> None:
-    report = load_report()
-    if "monolith" not in report:
-        raise SystemExit("layout report has no monolith section. Run write_monolith.py first.")
-    day = date.fromisoformat(report["filter_date"])
-
-    spark = build_spark("iceberg-parquet-layout-split")
+    write_status("split", "starting rewrite_split.py")
+    spark = None
     try:
+        report = load_report()
+        if "monolith" not in report:
+            raise SystemExit("layout report has no monolith section. Run write_monolith.py first.")
+        day = date.fromisoformat(report["filter_date"])
+
+        spark = build_spark("iceberg-parquet-layout-split")
         ensure_namespace(spark)
         monolith_files = list_data_files(spark, MONOLITH_TABLE)
         total_bytes = sum(int(item["size_bytes"]) for item in monolith_files)
@@ -114,8 +117,13 @@ def main() -> None:
             print(f"[split]   {path_text}")
         print(f"[split] metadata={report['split']['metadata_location']}")
         print(f"[split] wrote {path}")
+        write_status("ready", "monolith and split are ready for DuckDB")
+    except BaseException as exc:
+        write_status("failed", f"rewrite_split.py: {exc}")
+        raise
     finally:
-        spark.stop()
+        if spark is not None:
+            spark.stop()
 
 
 if __name__ == "__main__":

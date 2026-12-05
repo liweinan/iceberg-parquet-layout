@@ -51,23 +51,56 @@ echo "FILTER_DAY_OFFSET=${FILTER_DAY_OFFSET}"
 
 docker compose build
 
-echo "==> MinIO"
-docker compose up -d minio
+echo "==> MinIO, Spark, and DuckDB stay up"
+docker compose up -d
 docker compose run --rm create-bucket
 
-echo "==> Spark: one unskippable Parquet file"
-docker compose run --rm spark /opt/jobs/write_monolith.py
+echo "==> Spark pipeline inside the running container"
+rm -f out/spark_status.json
+docker compose exec -T \
+  -e "DATA_SIZE_MB=${DATA_SIZE_MB}" \
+  -e "FILTER_DAY_OFFSET=${FILTER_DAY_OFFSET}" \
+  spark bash /opt/jobs/run_pipeline.sh &
+spark_exec_pid=$!
 
-echo "==> Spark: rewrite into ~64MB files ordered by event_date"
-docker compose run --rm spark /opt/jobs/rewrite_split.py
+echo "==> wait until Spark publishes a running status, then start DuckDB"
+spark_phase=""
+for _ in $(seq 1 60); do
+  if [[ -f out/spark_status.json ]]; then
+    spark_phase="$(python3 -c 'import json; print(json.load(open("out/spark_status.json"))["phase"])' 2>/dev/null || true)"
+    if [[ "${spark_phase}" == "monolith" || "${spark_phase}" == "monolith_done" || "${spark_phase}" == "split" || "${spark_phase}" == "failed" ]]; then
+      echo "==> Spark phase=${spark_phase}; DuckDB will wait until phase=ready"
+      break
+    fi
+  fi
+  sleep 1
+done
+if [[ -z "${spark_phase}" ]]; then
+  echo "Spark did not publish /out/spark_status.json" >&2
+  exit 1
+fi
 
-echo "==> DuckDB: same filter on both layouts"
-docker compose run --rm duckdb
+docker compose exec -T duckdb python3 /opt/duckdb/compare.py &
+duck_exec_pid=$!
+
+spark_rc=0
+duck_rc=0
+wait "${spark_exec_pid}" || spark_rc=$?
+wait "${duck_exec_pid}" || duck_rc=$?
+if [[ "${spark_rc}" -ne 0 || "${duck_rc}" -ne 0 ]]; then
+  echo "Spark pipeline exited ${spark_rc}; DuckDB compare exited ${duck_rc}" >&2
+  exit 1
+fi
 
 echo
 echo "MinIO console: http://localhost:9101  (admin / password)"
 echo "Bucket path:   warehouse/iceberg/lab/"
 echo "Layout report: ${ROOT}/out/layout_report.json"
+echo "Spark status:  ${ROOT}/out/spark_status.json"
 echo "Comparison:    ${ROOT}/out/compare_result.json"
 echo "Learning report: ${ROOT}/out/REPORT.md"
+echo "Spark and DuckDB are still running."
+echo "  docker compose exec -it spark bash"
+echo "  docker compose exec -it spark /opt/spark/bin/spark-sql"
+echo "  docker compose exec -it duckdb duckdb -init /opt/duckdb/cli_init.sql"
 echo "Stop and delete the warehouse volume: docker compose down -v"

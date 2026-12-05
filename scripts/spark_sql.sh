@@ -5,24 +5,25 @@
 #   ./scripts/spark_sql.sh -e "SHOW TABLES IN demo.lab"
 #   ./scripts/spark_sql.sh -f /opt/sql/tour.sql
 #
-# The image entrypoint is spark-submit. This script switches it to spark-sql
-# and mounts spark/sql at /opt/sql. spark-defaults.conf already points the
-# `demo` catalog at s3://warehouse/iceberg. MinIO must be up; compose starts it.
+# The Spark service stays up. This exec's spark-sql into it. spark-defaults.conf
+# already points the `demo` catalog at s3://warehouse/iceberg. SQL files are
+# mounted at /opt/sql.
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 
-run_args=(--rm)
+docker compose up -d spark
+
+exec_args=(-T)
 if [[ $# -eq 0 && -t 0 && -t 1 ]]; then
-  run_args+=(-it)
+  exec_args=(-it)
 fi
 
-exec docker compose run "${run_args[@]}" \
-  -v "${ROOT}/spark/sql:/opt/sql:ro" \
-  --entrypoint /opt/spark/bin/spark-sql \
+exec docker compose exec "${exec_args[@]}" \
   spark \
+  /opt/spark/bin/spark-sql \
   --name iceberg-sql \
   --conf spark.ui.showConsoleProgress=false \
   "$@"
