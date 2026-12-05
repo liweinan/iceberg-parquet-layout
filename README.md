@@ -73,6 +73,14 @@ That is `docker compose run --rm duckdb`. The container entrypoint measures both
 docker compose run --rm --entrypoint python3 duckdb /opt/duckdb/write_report.py
 ```
 
+Spark SQL and the DuckDB shell can query the same tables. The tours and the difference between the catalog and `iceberg_scan` are in [docs/ANALYZING_WITH_CLI.md](docs/ANALYZING_WITH_CLI.md).
+
+```bash
+./scripts/spark_sql.sh
+./scripts/duckdb_cli.sh
+./scripts/analyze.sh
+```
+
 The committed evidence is [docs/runs/2026-12-05-256mb](docs/runs/2026-12-05-256mb), written up in [docs/DATA_AND_EXECUTION.md](docs/DATA_AND_EXECUTION.md). That run has one 273,586,380-byte monolith file whose row group spans 2024-01-01 through 2024-06-28, and five split files of 51.7–57.8MB. DuckDB read 271,487,027 bytes from the monolith and 54,224,734 bytes from the split layout. The split plan names only `00004`, the file dated 2024-05-24 through 2024-06-28. The eight `category` aggregates match. Peak buffer was 599,653,136 bytes against 119,380,680.
 
 A fresh run writes the same kind of files under `out/`, which is gitignored:
@@ -124,9 +132,16 @@ spark/jobs/rewrite_split.py
 duckdb/Dockerfile           DuckDB 2.0.1 with iceberg and httpfs cached
 duckdb/compare.py           same filter on both layouts, then the learning report
 duckdb/write_report.py      renders out/REPORT.md from the JSON
+duckdb/cli_init.sql         loads httpfs, iceberg, and the MinIO secret
+duckdb/sql/tour.sql         DuckDB shell tour of snapshots, manifests, and EXPLAIN ANALYZE
+spark/sql/tour.sql          Spark SQL tour of .files, snapshots, and EXPLAIN
 scripts/compare_report.sh   re-runs the DuckDB container when the tables exist
+scripts/spark_sql.sh        spark-sql against the demo catalog
+scripts/duckdb_cli.sh       official duckdb shell with the MinIO secret
+scripts/analyze.sh          runs both tours
 scripts/run_demo.sh
 docs/LAYOUT_AND_PUSHDOWN.md
+docs/ANALYZING_WITH_CLI.md    how to read the Iceberg metadata from each CLI
 docs/DATA_AND_EXECUTION.md    schema, manifests, and the measured DuckDB plans
 docs/runs/2026-12-05-256mb/   JSON captured from that run
 ```

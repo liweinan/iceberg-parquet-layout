@@ -43,3 +43,6 @@ jobs:
                   raise SystemExit(f"out/REPORT.md does not contain {needle!r}")
           print("ok learning report")
           PY
+
+      - name: Run the Spark SQL and DuckDB CLI tours
+        run: ./scripts/analyze.sh

@@ -27,11 +27,29 @@ ENV http_proxy=${HTTP_PROXY} \
 # iceberg_scan(path, version = '...', allow_moved_paths = true). Those
 # parameters are still the 2.0 scan options. The extension is cached here so
 # the running container, which has no proxy, does not download it.
-RUN pip install --no-cache-dir "duckdb==2.0.1" \
+#
+# The pip package has no shell. The official `duckdb` binary is the CLI.
+# It keeps its own extension cache, so INSTALL runs once at build time too.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir "duckdb==2.0.1" \
     && python -c "import duckdb; c=duckdb.connect('/tmp/ext.duckdb'); c.execute('INSTALL httpfs'); c.execute('INSTALL iceberg'); c.close()" \
-    && rm -f /tmp/ext.duckdb
+    && rm -f /tmp/ext.duckdb \
+    && arch="$(dpkg --print-architecture)" \
+    && case "$arch" in \
+         amd64) asset=duckdb-cli-linux-amd64.tar.gz ;; \
+         arm64) asset=duckdb-cli-linux-arm64.tar.gz ;; \
+         *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
+       esac \
+    && curl -fsSL -o /tmp/duckdb-cli.tgz \
+         "https://github.com/duckdb/duckdb/releases/download/v2.0.1/${asset}" \
+    && tar -xzf /tmp/duckdb-cli.tgz -C /usr/local/bin duckdb \
+    && rm /tmp/duckdb-cli.tgz \
+    && duckdb -c "INSTALL httpfs; INSTALL iceberg; SELECT version();"
 
 WORKDIR /opt/duckdb
-COPY compare.py write_report.py /opt/duckdb/
+COPY compare.py write_report.py cli_init.sql /opt/duckdb/
+COPY sql/ /opt/duckdb/sql/
 
 ENTRYPOINT ["python3", "/opt/duckdb/compare.py"]
